@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SandTech Wet Plant Control System v3.0</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { background: #0a0f1a; color: #c8d8f0; font-family: 'Courier New', monospace; font-size: 12px; overflow-x: hidden; }
+:root {
+  --green:#00ff88;--yellow:#ffcc00;--red:#ff3344;--blue:#44aaff;
+  --orange:#ff8833;--teal:#00cccc;--purple:#aa88ff;--cyan:#00eeff;
+  --brown:#c8832a;--mud:#8b6914;
+  --panel:#0d1625;--border:#1e3050;--border2:#2a4a70;
+  --text-dim:#5a7a9a;--text-mid:#8aabcc;--text-bright:#c8d8f0;
+}
+
+/* ── TOP BAR ── */
+.topbar {
+  background: #060c18;
+  border-bottom: 1px solid var(--border2);
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  height: 42px;
+  gap: 14px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.topbar-title { color: var(--green); font-size: 13px; font-weight: bold; letter-spacing: 2px; white-space: nowrap; }
+.topbar-status { display: flex; gap: 8px; align-items: center; font-size: 10px; flex-wrap: wrap; }
+.topbar-time { color: var(--yellow); font-size: 11px; margin-left: auto; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.dot-green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.dot-yellow { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+.dot-red { background: var(--red); box-shadow: 0 0 6px var(--red); }
+
+/* ── NAV TABS ── */
+.nav-tabs {
+  background: #080e1c;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-shrink: 0;
+  position: sticky;
+  top: 42px;
+  z-index: 99;
+  overflow-x: auto;
+}
+.nav-tab {
+  padding: 7px 16px;
+  font-size: 11px;
+  cursor: pointer;
+  color: var(--text-dim);
+  border-bottom: 2px solid transparent;
+  letter-spacing: 1px;
+  transition: all .2s;
+  white-space: nowrap;
+}
+.nav-tab:hover { color: var(--text-bright); }
+.nav-tab.active { color: var(--green); border-bottom-color: var(--green); background: rgba(0,255,136,0.05); }
+
+/* ── MAIN LAYOUT ── */
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 270px;
+  min-height: calc(100vh - 80px);
+}
+.left-panel { overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 7px; }
+.right-panel { border-left: 1px solid var(--border); display: flex; flex-direction: column; position: sticky; top: 80px; height: calc(100vh - 80px); overflow: hidden; }
+
+/* ── SECTION ── */
+.section { background: var(--panel); border: 1px solid var(--border); border-radius: 3px; }
+.sec-header { background: #0a1422; border-bottom: 1px solid var(--border); padding: 5px 10px; font-size: 10px; color: var(--yellow); letter-spacing: 2px; display: flex; align-items: center; gap: 8px; }
+.sec-body { padding: 8px; }
+
+/* ── TONNAGE BAR ── */
+.tonnage-bar { background: var(--panel); border: 1px solid var(--border2); padding: 7px 14px; display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
+.ton-group { display: flex; flex-direction: column; gap: 1px; }
+.ton-label { font-size: 9px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+.ton-val { font-size: 15px; color: var(--green); font-weight: bold; }
+.ton-sub { font-size: 10px; color: var(--text-mid); }
+
+/* ── CONVEYORS ── */
+.conv-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.conv-card { background: #081018; border: 1px solid var(--border2); border-radius: 2px; padding: 7px 5px; text-align: center; cursor: pointer; transition: border-color .2s; }
+.conv-card:hover { border-color: var(--blue); }
+.conv-card.warn { border-color: var(--yellow); }
+.conv-card.alarm { border-color: var(--red); animation: pulse-red 1.5s infinite; }
+.conv-bar { height: 4px; border-radius: 2px; margin-top: 5px; background: #1a2a3a; overflow: hidden; }
+.conv-bar-fill { height: 100%; border-radius: 2px; transition: width .5s; }
+
+/* ── SCREENS ── */
+.screen-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.screen-card { background: #081018; border: 1px solid var(--border2); border-radius: 2px; padding: 8px; cursor: pointer; transition: border-color .2s; }
+.screen-card:hover { border-color: var(--blue); }
+
+/* ── APEX ── */
+.apex-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.apex-card { background: #081018; border: 1px solid var(--border2); border-radius: 2px; padding: 6px; text-align: center; cursor: pointer; transition: border-color .2s; }
+.apex-card:hover { border-color: var(--blue); }
+
+/* ── SUMP ── */
+.sump-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sump-card { background: #081018; border: 1px solid var(--border2); border-radius: 3px; padding: 8px; cursor: pointer; transition: border-color .2s; }
+.sump-card:hover { border-color: var(--blue); }
+.sump-card.warn { border-color: var(--yellow); }
+.sump-tank-vis { height: 62px; background: #040b12; border: 1px solid var(--border2); border-radius: 3px; position: relative; overflow: hidden; margin-bottom: 6px; }
+.sump-liquid { position: absolute; bottom: 0; left: 0; right: 0; transition: height .8s; }
+.sump-level-txt { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 14px; font-weight: bold; }
+.sump-pump-row { display: flex; gap: 4px; margin-bottom: 5px; }
+.sump-pump { flex: 1; background: #050c14; border: 1px solid var(--border2); border-radius: 2px; padding: 4px 5px; text-align: center; }
+.mkw-section { margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--border); }
+.mkw-row { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; }
+.mkw-bar-wrap { flex: 1; height: 10px; background: #050c14; border: 1px solid var(--border); border-radius: 2px; overflow: hidden; }
+.mkw-bar-fill { height: 100%; border-radius: 2px; transition: width .6s; }
+
+/* ── THICKENER COMPLEX ── */
+.thickener-complex { display: grid; grid-template-columns: 1fr 190px 1fr; gap: 8px; align-items: start; }
+.thick-tank-wrap { background: #081018; border: 1px solid var(--teal); border-radius: 4px; padding: 8px; cursor: pointer; }
+.thick-tank-outer { position: relative; width: 100%; height: 190px; background: #040b12; border: 2px solid var(--border2); border-radius: 6px; overflow: hidden; margin-bottom: 8px; }
+.thick-water { transition: height .8s; position: absolute; left: 0; right: 0; }
+.thick-sand  { transition: height .8s; position: absolute; bottom: 0; left: 0; right: 0; }
+.thick-labels { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.thick-lbl { background: #050c14; border: 1px solid var(--border); border-radius: 2px; padding: 4px 6px; }
+.thick-lbl-key { color: var(--text-dim); font-size: 9px; }
+.thick-lbl-val { font-weight: bold; margin-top: 1px; font-size: 11px; }
+
+/* ── SANDBED GAUGE ── */
+.sandbed-gauge { width: 100%; height: 24px; background: #040b12; border: 1px solid var(--border2); border-radius: 3px; overflow: hidden; position: relative; }
+.sandbed-fill { height: 100%; border-radius: 3px; transition: width 1s; background: linear-gradient(90deg,#3d2a00,#8b6914 50%,#c8832a); }
+.sandbed-txt { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 11px; font-weight: bold; white-space: nowrap; }
+.sandbed-zones { display: flex; font-size: 8px; color: var(--text-dim); justify-content: space-between; margin-top: 2px; padding: 0 2px; }
+
+/* ── MUD PUMP ── */
+.mud-pump-card { background: #0c0a04; border: 2px solid var(--brown); border-radius: 4px; padding: 8px; text-align: center; cursor: pointer; transition: all .3s; }
+.mud-pump-card.running { border-color: var(--orange); box-shadow: 0 0 12px rgba(255,136,51,0.3); }
+.mud-pump-card.alarm { border-color: var(--red); animation: pulse-red 1.5s infinite; }
+.mud-pump-stat { display: flex; justify-content: space-between; font-size: 10px; padding: 3px 0; border-bottom: 1px solid rgba(40,25,5,0.8); }
+.mud-pump-stat:last-child { border-bottom: none; }
+.auto-trigger-row { background: rgba(200,131,42,0.1); border: 1px solid rgba(200,131,42,0.35); border-radius: 3px; padding: 5px 8px; font-size: 10px; margin-top: 6px; }
+.discharge-flow { height: 8px; border-radius: 4px; background: #0c0a04; border: 1px solid var(--border); overflow: hidden; margin: 4px 0; }
+.discharge-fill { height: 100%; border-radius: 4px; transition: width .5s; }
+@keyframes flow-anim { to { background-position: 20px 0; } }
+.discharge-fill.active {
+  background-size: 20px 8px;
+  background-image: repeating-linear-gradient(90deg,var(--brown) 0,var(--orange) 8px,var(--mud) 16px,var(--brown) 20px);
+  animation: flow-anim 0.6s linear infinite;
+}
+
+/* ── DISCHARGE PATH / PONDS ── */
+.discharge-path { background: #08100a; border: 1px solid rgba(139,105,20,0.4); border-radius: 4px; padding: 8px; }
+.dp-stat { display: flex; justify-content: space-between; font-size: 10px; padding: 3px 0; border-bottom: 1px solid rgba(30,48,80,0.4); }
+.dp-stat:last-child { border-bottom: none; }
+.tank-visual { background: #050c14; border: 1px solid var(--border2); border-radius: 4px; position: relative; overflow: hidden; }
+.tank-liquid { position: absolute; bottom: 0; left: 0; right: 0; border-radius: 2px 2px 0 0; transition: height .8s; }
+.torque-bar-track { height: 14px; background: #040b12; border: 1px solid var(--border); border-radius: 3px; overflow: hidden; position: relative; }
+
+/* ── FLOCK ── */
+.flock-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.flock-card { background: #081018; border: 1px solid var(--border2); border-radius: 2px; padding: 5px; text-align: center; }
+
+/* ── STATUS BADGES ── */
+.status-badge { font-size: 9px; padding: 1px 5px; border-radius: 2px; display: inline-block; margin-top: 3px; }
+.badge-run  { background: rgba(0,255,136,0.15); color: var(--green); }
+.badge-stop { background: rgba(255,51,68,0.15);  color: var(--red);   }
+.badge-warn { background: rgba(255,204,0,0.15);   color: var(--yellow);}
+.not-running-badge { background: rgba(255,51,68,0.2); border: 1px solid var(--red); color: var(--red); font-size: 10px; font-weight: bold; padding: 4px 10px; text-align: center; letter-spacing: 2px; margin-top: 4px; border-radius: 2px; }
+.running-badge { background: rgba(255,136,51,0.15); border: 1px solid var(--orange); color: var(--orange); font-size: 10px; font-weight: bold; padding: 4px 10px; text-align: center; letter-spacing: 2px; margin-top: 4px; border-radius: 2px; }
+.mini-stat { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; border-bottom: 1px solid rgba(30,48,80,0.5); }
+.mini-stat:last-child { border-bottom: none; }
+.mini-key { font-size: 10px; color: var(--text-dim); }
+.mini-val { font-size: 11px; font-weight: bold; }
+
+/* ── ALARM STRIP ── */
+.alarm-strip { background: #100808; border-top: 1px solid var(--border); padding: 4px 10px; display: flex; gap: 20px; overflow-x: auto; flex-shrink: 0; }
+.alarm-item { white-space: nowrap; font-size: 10px; display: flex; gap: 5px; }
+.alarm-time { color: var(--text-dim); }
+.alarm-msg  { color: var(--red); }
+.alarm-msg.warn { color: var(--yellow); }
+
+/* ── AI PANEL ── */
+.ai-header { background: #08101e; border-bottom: 1px solid var(--border2); padding: 9px 10px; flex-shrink: 0; }
+.ai-title  { color: var(--green); font-size: 11px; letter-spacing: 2px; font-weight: bold; }
+.ai-sub    { font-size: 9px; color: var(--text-dim); margin-top: 2px; }
+.ai-msgs   { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.msg { padding: 7px 9px; border-radius: 4px; font-size: 11px; line-height: 1.5; max-width: 96%; }
+.msg-ai   { background: rgba(0,100,60,0.2); border: 1px solid rgba(0,255,136,0.2); color: #b0d8c0; align-self: flex-start; }
+.msg-user { background: rgba(30,60,120,0.3); border: 1px solid rgba(68,170,255,0.2); color: #b0c8e0; align-self: flex-end; text-align: right; }
+.msg-label { font-size: 9px; letter-spacing: 1px; margin-bottom: 4px; }
+.msg-ai   .msg-label { color: var(--green); }
+.msg-user .msg-label { color: var(--blue); }
+.ai-quick-btns { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 6px; flex-shrink: 0; }
+.quick-btn { background: rgba(20,40,80,0.8); border: 1px solid var(--border2); color: var(--text-mid); font-size: 9px; padding: 3px 7px; border-radius: 2px; cursor: pointer; font-family: 'Courier New', monospace; transition: all .2s; }
+.quick-btn:hover { border-color: var(--blue); color: var(--blue); }
+.ai-input-row { padding: 8px; border-top: 1px solid var(--border); display: flex; gap: 6px; flex-shrink: 0; }
+.ai-input { flex: 1; background: #0a1520; border: 1px solid var(--border2); border-radius: 3px; padding: 6px 8px; font-size: 11px; color: var(--text-bright); font-family: 'Courier New', monospace; outline: none; resize: none; height: 50px; }
+.ai-input:focus { border-color: var(--green); }
+.ai-send-btn { background: rgba(0,255,136,0.1); border: 1px solid var(--green); color: var(--green); font-size: 11px; padding: 5px 10px; cursor: pointer; border-radius: 3px; font-family: 'Courier New', monospace; align-self: flex-start; margin-top: 2px; transition: background .2s; }
+.ai-send-btn:hover { background: rgba(0,255,136,0.22); }
+.thinking-dots::after { content: '...'; animation: blink 1s infinite; }
+
+/* ── PIPE ARROWS ── */
+.pipe-arrow { text-align: center; padding: 6px 0; }
+.pipe-arrow svg { display: inline-block; }
+
+/* ── ANIMATIONS ── */
+@keyframes pulse-red { 0%,100%{border-color:var(--red);}50%{border-color:rgba(255,51,68,0.25);} }
+@keyframes blink { 0%,100%{opacity:1;}50%{opacity:0.3;} }
+.blink { animation: blink 1s infinite; }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 1100px) {
+  .main-grid { grid-template-columns: 1fr; }
+  .right-panel { position: static; height: 420px; border-left: none; border-top: 1px solid var(--border); }
+  .thickener-complex { grid-template-columns: 1fr; }
+  .conv-grid { grid-template-columns: repeat(3,1fr); }
+}
+@media (max-width: 700px) {
+  .conv-grid { grid-template-columns: repeat(2,1fr); }
+  .apex-grid { grid-template-columns: repeat(2,1fr); }
+  .tonnage-bar { gap: 14px; }
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-title">⬡ SANDTECH WET PLANT CONTROL v3.0</div>
+  <div class="topbar-status">
+    <span class="dot dot-green"></span><span>WET PLC</span>
+    <span class="dot dot-green" style="margin-left:6px"></span><span>THICKENER PLC</span>
+    <span class="dot dot-yellow" style="margin-left:6px"></span><span>FLOCK AUTO</span>
+    <span class="dot dot-green" style="margin-left:6px"></span><span>SUMP 1</span>
+    <span class="dot dot-yellow" style="margin-left:6px"></span><span>SUMP 2</span>
+    <span class="dot dot-red" style="margin-left:6px" id="mudpump-dot"></span><span id="mudpump-dot-lbl">MUD PUMP</span>
+  </div>
+  <div class="topbar-time" id="clock">--/--/---- --:--:--</div>
+</div>
+
+<!-- NAV TABS -->
+<div class="nav-tabs">
+  <div class="nav-tab active" onclick="switchTab(this)">WET PLANT</div>
+  <div class="nav-tab" onclick="switchTab(this)">DRY PLANT</div>
+  <div class="nav-tab" onclick="switchTab(this)">LOADOUT</div>
+  <div class="nav-tab" onclick="switchTab(this)">TRENDING</div>
+  <div class="nav-tab" onclick="switchTab(this)">ALARMING <span class="blink" style="color:var(--red)">●</span></div>
+  <div class="nav-tab" onclick="switchTab(this)">ADMIN</div>
+</div>
+
+<!-- MAIN GRID -->
+<div class="main-grid">
+
+  <!-- ══════════════ LEFT PANEL ══════════════ -->
+  <div class="left-panel">
+
+    <!-- TONNAGE -->
+    <div class="section">
+      <div class="sec-header">▶ PLANT TONNAGE TOTALS</div>
+      <div class="sec-body">
+        <div class="tonnage-bar">
+          <div class="ton-group"><div class="ton-label">Type</div><div class="ton-sub">Infeed</div><div class="ton-sub">Outfeed</div></div>
+          <div class="ton-group"><div class="ton-label">Daily Totals</div><div class="ton-val" id="t-din">5,580</div><div class="ton-val" style="color:var(--teal)">4,085</div></div>
+          <div class="ton-group"><div class="ton-label">Month To Date</div><div class="ton-val">9,827</div><div class="ton-val" style="color:var(--teal)">7,248</div></div>
+          <div class="ton-group"><div class="ton-label">Year To Date</div><div class="ton-val">1,128,121</div><div class="ton-val" style="color:var(--teal)">959,459</div></div>
+          <div style="margin-left:auto;text-align:right">
+            <div class="ton-label">AI EFFICIENCY SCORE</div>
+            <div style="font-size:24px;font-weight:bold;color:var(--green)" id="ai-score">87.3%</div>
+            <div class="ton-sub">100 MESH TARGET: 10,000 T/DAY</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONVEYORS -->
+    <div class="section">
+      <div class="sec-header">⬛ CONVEYORS — 5 ACTIVE <span style="margin-left:auto;color:var(--text-dim);font-size:9px">CLICK ANY FOR AI ANALYSIS</span></div>
+      <div class="sec-body"><div class="conv-grid" id="conv-grid"></div></div>
+    </div>
+
+    <!-- SCREENS -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+      <div class="section">
+        <div class="sec-header" style="color:var(--teal)">◈ SCALPING SCREENS</div>
+        <div class="sec-body"><div class="screen-grid" id="scalp-grid"></div></div>
+      </div>
+      <div class="section">
+        <div class="sec-header" style="color:var(--orange)">◉ DEWATERING SCREENS</div>
+        <div class="sec-body"><div class="screen-grid" id="dewtr-grid"></div></div>
+      </div>
+    </div>
+
+    <!-- APEX -->
+    <div class="section">
+      <div class="sec-header" style="color:var(--purple)">◬ APEX PRESSURE & FLOW — 4 UNITS</div>
+      <div class="sec-body"><div class="apex-grid" id="apex-grid"></div></div>
+    </div>
+
+    <!-- SUMP TANKS -->
+    <div class="section">
+      <div class="sec-header" style="color:var(--cyan)">◌ SUMP TANKS — 2 UNITS &nbsp;|&nbsp; MAKE UP WATER VALVES <span style="margin-left:auto;color:var(--text-dim);font-size:9px">CLICK FOR AI ANALYSIS</span></div>
+      <div class="sec-body"><div class="sump-grid" id="sump-grid"></div></div>
+    </div>
+
+    <!-- THICKENER + MUD PUMP + SETTLING POND -->
+    <div class="section">
+      <div class="sec-header" style="color:var(--brown)">
+        ⬬ THICKENER TANK &nbsp;|&nbsp; MUD PUMP MP-01 &nbsp;|&nbsp; SETTLING POND DISCHARGE
+        <span style="margin-left:auto;color:var(--text-dim);font-size:9px">CLICK FOR AI ANALYSIS</span>
+      </div>
+      <div class="sec-body">
+        <div class="thickener-complex">
+
+          <!-- LEFT: THICKENER TANK -->
+          <div class="thick-tank-wrap" onclick="aiAnalyze('thickener tank sand bed and torque')">
+            <div style="font-size:9px;color:var(--teal);letter-spacing:2px;margin-bottom:5px">THICKENER TANK</div>
+
+            <div class="thick-tank-outer" id="thick-outer">
+              <div id="thick-water" class="thick-water" style="background:rgba(0,160,200,0.25);border-bottom:1px solid rgba(0,200,255,0.3);"></div>
+              <div id="thick-sand"  class="thick-sand"  style="background:linear-gradient(180deg,#5a3e08 0%,#7a5210 40%,#9b6818 100%);border-top:2px solid #c8832a;"></div>
+              <svg id="rake-svg" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none" viewBox="0 0 200 190" preserveAspectRatio="none">
+                <line id="rake-arm" x1="28" y1="95" x2="172" y2="95" stroke="rgba(180,180,200,0.5)" stroke-width="2"/>
+                <g id="rake-teeth" stroke="rgba(180,180,200,0.4)" stroke-width="1.5">
+                  <line x1="55"  y1="95" x2="55"  y2="106"/>
+                  <line x1="76"  y1="95" x2="76"  y2="106"/>
+                  <line x1="100" y1="95" x2="100" y2="106"/>
+                  <line x1="124" y1="95" x2="124" y2="106"/>
+                  <line x1="145" y1="95" x2="145" y2="106"/>
+                </g>
+                <line x1="100" y1="0" x2="100" y2="95" stroke="rgba(180,180,200,0.35)" stroke-width="3"/>
+                <text x="8"  y="26"  font-size="9" fill="rgba(0,200,255,0.75)" font-family="Courier New">WATER</text>
+                <text id="iface-lbl" x="8" y="98"  font-size="8" fill="#c8832a"  font-family="Courier New">INTERFACE</text>
+                <text id="sand-lbl"  x="8" y="165" font-size="9" fill="#8b6914"  font-family="Courier New">SAND BED</text>
+                <path d="M68,182 L100,192 L132,182" fill="none" stroke="rgba(139,105,20,0.55)" stroke-width="2"/>
+                <line x1="100" y1="190" x2="100" y2="198" stroke="rgba(139,105,20,0.5)" stroke-width="4"/>
+              </svg>
+              <div style="position:absolute;top:6px;right:6px;font-size:11px;color:var(--blue);font-weight:bold" id="thick-water-pct">36%</div>
+              <div style="position:absolute;bottom:6px;right:6px;font-size:11px;font-weight:bold;color:var(--brown)" id="thick-sand-pct">28%</div>
+            </div>
+
+            <!-- SAND BED METER -->
+            <div style="margin-bottom:7px">
+              <div style="font-size:9px;color:var(--brown);letter-spacing:1px;margin-bottom:3px;display:flex;justify-content:space-between">
+                <span>SAND BED ACCUMULATION</span>
+                <span id="sandbed-pct-lbl" style="font-weight:bold">28%</span>
+              </div>
+              <div class="sandbed-gauge">
+                <div class="sandbed-fill" id="sandbed-fill" style="width:28%"></div>
+                <div class="sandbed-txt" id="sandbed-txt" style="color:#ffd080">NORMAL</div>
+              </div>
+              <div class="sandbed-zones">
+                <span>0%</span><span style="color:var(--green)">CLEAR</span><span style="color:var(--yellow)">BUILD</span><span style="color:var(--red)">PUMP OUT</span><span>100%</span>
+              </div>
+            </div>
+
+            <!-- TORQUE -->
+            <div style="margin-bottom:7px">
+              <div style="font-size:9px;color:var(--text-dim);letter-spacing:1px;margin-bottom:3px;display:flex;justify-content:space-between">
+                <span>TORQUE</span><span id="torque-lbl" style="font-weight:bold;color:var(--green)">1.0%</span>
+              </div>
+              <div class="torque-bar-track">
+                <div id="torque-fill" style="height:100%;border-radius:3px;background:linear-gradient(90deg,var(--green),var(--yellow) 50%,var(--red));width:1%;transition:width 1s"></div>
+                <div style="position:absolute;top:0;bottom:0;left:50%;border-left:1px dashed rgba(255,204,0,0.5)"></div>
+                <div style="position:absolute;top:0;bottom:0;left:75%;border-left:1px dashed rgba(255,51,68,0.5)"></div>
+                <div style="position:absolute;top:0;font-size:7px;left:48%;color:rgba(255,204,0,0.8)">WARN</div>
+                <div style="position:absolute;top:0;font-size:7px;left:73%;color:rgba(255,51,68,0.8)">PUMP</div>
+              </div>
+            </div>
+
+            <div class="thick-labels">
+              <div class="thick-lbl"><div class="thick-lbl-key">WATER LEVEL</div><div class="thick-lbl-val" id="tl-water" style="color:var(--blue)">36%</div></div>
+              <div class="thick-lbl"><div class="thick-lbl-key">SAND BED</div><div class="thick-lbl-val" id="tl-sand" style="color:var(--brown)">28%</div></div>
+              <div class="thick-lbl"><div class="thick-lbl-key">SP03 AMPS</div><div class="thick-lbl-val">0.00 A</div></div>
+              <div class="thick-lbl"><div class="thick-lbl-key">SP03 SPD</div><div class="thick-lbl-val">96.0%</div></div>
+            </div>
+            <div id="thick-status-badge" class="not-running-badge">RAKE NOT RUNNING</div>
+          </div>
+
+          <!-- CENTER: MUD PUMP -->
+          <div style="display:flex;flex-direction:column;align-items:center">
+            <div class="pipe-arrow">
+              <svg width="44" height="44" viewBox="0 0 44 44">
+                <line x1="22" y1="0" x2="22" y2="22" stroke="rgba(139,105,20,0.8)" stroke-width="5"/>
+                <polygon points="10,22 34,22 22,40" fill="rgba(139,105,20,0.8)"/>
+              </svg>
+              <div style="font-size:8px;color:var(--brown);letter-spacing:1px;text-align:center;margin-top:2px">BOTTOM<br>DISCHARGE</div>
+            </div>
+
+            <div class="mud-pump-card" id="mud-pump-card" onclick="aiAnalyze('mud pump MP-01')" style="width:100%">
+              <div style="font-size:10px;color:var(--brown);letter-spacing:2px;margin-bottom:6px;font-weight:bold">MUD PUMP<br>MP-01</div>
+              <div style="font-size:34px;margin:4px 0">⚙</div>
+              <div id="mud-status-badge" class="not-running-badge" style="margin-bottom:8px">STANDBY</div>
+              <div class="mud-pump-stat"><span style="color:var(--text-dim)">AMPS</span><span id="mp-amps" style="color:var(--orange)">0.00 A</span></div>
+              <div class="mud-pump-stat"><span style="color:var(--text-dim)">SPEED</span><span id="mp-spd" style="color:var(--orange)">0%</span></div>
+              <div class="mud-pump-stat"><span style="color:var(--text-dim)">FLOW</span><span id="mp-flow" style="color:var(--orange)">0 GPM</span></div>
+              <div class="mud-pump-stat"><span style="color:var(--text-dim)">PRESS</span><span id="mp-psi" style="color:var(--orange)">0.00 PSI</span></div>
+              <div class="mud-pump-stat"><span style="color:var(--text-dim)">RUNTIME</span><span id="mp-runtime" style="color:var(--text-mid)">0h 00m</span></div>
+              <div style="margin-top:8px">
+                <div style="font-size:8px;color:var(--text-dim);margin-bottom:3px;letter-spacing:1px">DISCHARGE FLOW</div>
+                <div class="discharge-flow"><div class="discharge-fill" id="discharge-fill" style="width:0%"></div></div>
+              </div>
+              <div class="auto-trigger-row">
+                <div style="font-size:8px;color:var(--brown);letter-spacing:1px;margin-bottom:3px">AUTO TRIGGER</div>
+                <div style="font-size:9px;color:var(--text-mid)">Torque ≥ <span style="color:var(--yellow)">75%</span> → START</div>
+                <div style="font-size:9px;color:var(--text-mid)">Torque ≤ <span style="color:var(--green)">20%</span> → STOP</div>
+                <div style="font-size:9px;color:var(--text-mid)">Sand Bed ≥ <span style="color:var(--red)">70%</span> → FORCE</div>
+              </div>
+            </div>
+
+            <div class="pipe-arrow" style="margin-top:4px">
+              <svg width="44" height="44" viewBox="0 0 44 44">
+                <polygon points="10,18 34,18 22,2" fill="rgba(139,105,20,0.8)"/>
+                <line x1="22" y1="18" x2="22" y2="44" stroke="rgba(139,105,20,0.8)" stroke-width="5"/>
+              </svg>
+              <div style="font-size:8px;color:var(--brown);letter-spacing:1px;text-align:center;margin-top:2px">DISCHARGE<br>TO POND</div>
+            </div>
+          </div>
+
+          <!-- RIGHT: DISCHARGE + PONDS + FLOCK -->
+          <div style="display:flex;flex-direction:column;gap:7px">
+
+            <div class="discharge-path" onclick="aiAnalyze('mud pump discharge path and valve MV-01')">
+              <div style="font-size:9px;color:var(--brown);letter-spacing:2px;margin-bottom:6px">◌ DISCHARGE PATH</div>
+              <div class="dp-stat"><span style="color:var(--text-dim)">VALVE MV-01</span><span id="dp-mv01" style="color:var(--green)">CLOSED</span></div>
+              <div class="dp-stat"><span style="color:var(--text-dim)">LINE PSI</span><span id="dp-linepsi" style="color:var(--orange)">0.00</span></div>
+              <div class="dp-stat"><span style="color:var(--text-dim)">FLOW RATE</span><span id="dp-flow" style="color:var(--orange)">0 GPM</span></div>
+              <div class="dp-stat"><span style="color:var(--text-dim)">TOTAL PUMPED</span><span id="dp-total" style="color:var(--brown)">0 GAL</span></div>
+              <div class="dp-stat"><span style="color:var(--text-dim)">CYCLES TODAY</span><span id="dp-cycles" style="color:var(--text-mid)">0</span></div>
+            </div>
+
+            <div class="discharge-path" style="border-color:rgba(0,100,180,0.4)" onclick="aiAnalyze('settling pond mud intake level')">
+              <div style="font-size:9px;color:var(--blue);letter-spacing:2px;margin-bottom:6px">◌ SETTLING POND</div>
+              <div class="tank-visual" style="height:75px;margin-bottom:6px">
+                <div class="tank-liquid" id="pond-liquid" style="height:70%;background:rgba(0,100,180,0.25);border-top:2px solid rgba(0,150,255,0.4)"></div>
+                <div id="pond-mud-layer" style="position:absolute;bottom:0;left:0;right:0;height:12%;background:rgba(100,70,10,0.5);border-top:1px solid rgba(160,110,20,0.5);transition:height .8s"></div>
+                <div style="position:absolute;top:6px;left:7px;font-size:10px;color:var(--blue);font-weight:bold" id="pond-lvl-txt">70%</div>
+                <div style="position:absolute;bottom:5px;right:7px;font-size:9px;color:var(--brown)" id="pond-mud-txt">MUD: 12%</div>
+              </div>
+              <div class="dp-stat"><span style="color:var(--text-dim)">POND LEVEL</span><span id="pond-level" style="color:var(--blue)">70%</span></div>
+              <div class="dp-stat"><span style="color:var(--text-dim)">MUD LAYER</span><span id="pond-mud-pct" style="color:var(--brown)">12%</span></div>
+              <div class="dp-stat"><span style="color:var(--text-dim)">FW03 AMPS</span><span style="color:var(--text-mid)">0.00 A</span></div>
+            </div>
+
+            <div class="discharge-path" style="border-color:rgba(0,180,100,0.3)">
+              <div style="font-size:9px;color:var(--green);letter-spacing:2px;margin-bottom:5px">◌ FRESH WATER POND</div>
+              <div class="tank-visual" style="height:44px;margin-bottom:5px">
+                <div class="tank-liquid" style="height:45%;background:rgba(0,180,100,0.25);border-top:2px solid rgba(0,255,150,0.4)"></div>
+                <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:11px;color:var(--green);font-weight:bold">45%</div>
+              </div>
+              <div class="dp-stat"><span style="color:var(--text-dim)">FW01 AMPS</span><span style="color:var(--green)">0.00 A</span></div>
+              <div class="dp-stat"><span style="color:var(--text-dim)">FW01 SPD</span><span style="color:var(--green)">97.0%</span></div>
+            </div>
+
+            <div style="background:#081018;border:1px solid var(--border);border-radius:3px;padding:7px">
+              <div style="font-size:9px;color:var(--blue);letter-spacing:2px;margin-bottom:5px">≋ FLOCK AUTO SYSTEM</div>
+              <div class="flock-grid" id="flock-grid"></div>
+              <div style="margin-top:6px">
+                <div class="mini-stat"><span class="mini-key">PMP02</span><span class="mini-val" style="color:var(--green)">100% SPD</span></div>
+                <div class="mini-stat"><span class="mini-key">PMP03</span><span class="mini-val" style="color:var(--green)">100% SPD</span></div>
+              </div>
+              <div style="background:rgba(0,255,136,0.08);border:1px solid rgba(0,255,136,0.3);font-size:9px;color:var(--green);padding:3px 6px;border-radius:2px;margin-top:5px;text-align:center;letter-spacing:1px">AI FLOCK CONTROL ACTIVE</div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PILES + PLC STATUS -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+      <div class="section">
+        <div class="sec-header" style="color:var(--orange)">▽ PILES</div>
+        <div class="sec-body" style="display:flex;gap:12px">
+          <div style="flex:1;text-align:center">
+            <div style="font-size:9px;color:var(--text-dim);margin-bottom:2px">WIP PILE</div>
+            <div style="font-size:20px;font-weight:bold;color:var(--yellow)">8,880T</div>
+            <div style="font-size:9px;color:var(--text-dim)">0.00 TPH</div>
+          </div>
+          <div style="flex:1;text-align:center">
+            <div style="font-size:9px;color:var(--text-dim);margin-bottom:2px">TRASH PILE</div>
+            <div style="font-size:20px;font-weight:bold;color:var(--orange)">1,548T</div>
+            <div style="font-size:9px;color:var(--text-dim)">BC05T</div>
+          </div>
+        </div>
+      </div>
+      <div class="section">
+        <div class="sec-header" style="color:var(--teal)">◌ PLC STATUS</div>
+        <div class="sec-body" style="display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;align-items:center;gap:5px;font-size:10px"><span class="dot dot-green"></span>WET PLANT PLC — COMMS OK</div>
+          <div style="display:flex;align-items:center;gap:5px;font-size:10px"><span class="dot dot-green"></span>THICKENER PLC — COMMS OK</div>
+          <div style="display:flex;align-items:center;gap:5px;font-size:10px"><span class="dot dot-yellow"></span>FLOCK AUTO — MONITORING</div>
+          <div style="display:flex;align-items:center;gap:5px;font-size:10px"><span class="dot dot-green" id="mp-plc-dot"></span><span id="mp-plc-lbl">MUD PUMP PLC — STANDBY</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ALARM STRIP -->
+    <div class="alarm-strip">
+      <div class="alarm-item"><span class="alarm-time">18:54</span><span class="alarm-msg">UNACK — Silo 3 Valve AboveMax</span></div>
+      <div class="alarm-item" style="margin-left:14px"><span class="alarm-time">18:40</span><span class="alarm-msg warn">UNACK — SL02 Truck Scale Load Norm</span></div>
+      <div class="alarm-item" style="margin-left:14px"><span class="alarm-time" id="mp-alarm-time">--:--</span><span class="alarm-msg warn" id="mp-alarm-txt">MUD PUMP MP-01 — STANDBY READY</span></div>
+    </div>
+
+  </div><!-- end left panel -->
+
+  <!-- ══════════════ RIGHT: AI PANEL ══════════════ -->
+  <div class="right-panel">
+    <div class="ai-header">
+      <div class="ai-title">⬡ AI PLANT MONITOR</div>
+      <div class="ai-sub">POWERED BY CLAUDE · SANDTECH v3.0</div>
+      <div style="display:flex;gap:6px;margin-top:5px">
+        <div style="font-size:9px;color:var(--green)">● MONITORING ACTIVE</div>
+        <div style="font-size:9px;color:var(--text-dim);margin-left:auto">24h TARGET: 10,000T</div>
+      </div>
+    </div>
+
+    <div class="ai-msgs" id="ai-msgs">
+      <div class="msg msg-ai">
+        <div class="msg-label">AI MONITOR</div>
+        All systems online. Thickener sand bed at 28% — normal range. Mud pump MP-01 on standby. Auto-trigger: pump starts at 75% torque or 70% sand bed. Sand bed builds ~3–5%/hr at current flock dosing. Estimated next pump cycle: 8–12 hours.
+      </div>
+      <div class="msg msg-ai">
+        <div class="msg-label">AI ALERT — 18:54</div>
+        ⚠ Silo 3 certified valve alert active. Sump 2 low level — MKW-02 auto-opened to 78%. CVLV04 apex pressure critically low (0.06 PSI). Recommend inspection.
+      </div>
+    </div>
+
+    <div class="ai-quick-btns">
+      <div class="quick-btn" onclick="quickAsk('How full is the thickener sand bed and when should I pump?')">Sand bed status</div>
+      <div class="quick-btn" onclick="quickAsk('Why is torque rising in the thickener?')">Torque rising?</div>
+      <div class="quick-btn" onclick="quickAsk('How do I manually start the mud pump?')">Start mud pump</div>
+      <div class="quick-btn" onclick="quickAsk('What causes sand bed to build too fast?')">Bed building fast</div>
+      <div class="quick-btn" onclick="quickAsk('Is the settling pond ready to receive discharge?')">Pond ready?</div>
+      <div class="quick-btn" onclick="quickAsk('Give me a full shift status report for the wet plant')">Shift report</div>
+      <div class="quick-btn" onclick="quickAsk('Sump 2 is at low level, what should I do?')">Sump 2 low</div>
+      <div class="quick-btn" onclick="quickAsk('CVLV04 apex is showing alarm low pressure, how do I troubleshoot?')">CVLV04 alarm</div>
+    </div>
+
+    <div class="ai-input-row">
+      <textarea class="ai-input" id="ai-input" placeholder="Ask AI about plant status, mud pump, sand bed, alarms..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg();}"></textarea>
+      <button class="ai-send-btn" onclick="sendMsg()">SEND ↗</button>
+    </div>
+  </div>
+
+</div><!-- end main-grid -->
+
+<script>
+// ══════════════════════════════════════════════════════
+// DATA MODELS
+// ══════════════════════════════════════════════════════
+const conveyors = [
+  {id:'BC01',amps:0,tph:0,spd:60,max:80,status:'run',color:'var(--green)'},
+  {id:'BC02',amps:0,tph:0,spd:72,max:80,status:'run',color:'var(--green)'},
+  {id:'BC03',amps:0,tph:0,spd:65,max:80,status:'run',color:'var(--green)'},
+  {id:'BC04',amps:0,tph:0,spd:58,max:80,status:'warn',color:'var(--yellow)'},
+  {id:'BC05',amps:0,tph:0,spd:80,max:80,status:'run',color:'var(--green)'},
+];
+const scalpS = [
+  {id:'S01',psi:0,fps:0,cv:'24.0%',amps:0},
+  {id:'S02',psi:0,fps:0,cv:'24.0%',amps:0},
+];
+const dewtrS = [
+  {id:'S03',psi:0,fps:0,cv:'22.0%',amps:0},
+  {id:'S04',psi:0,fps:0,cv:'20.0%',amps:0},
+];
+const apexes = [
+  {id:'CVLV01',psi:0.98,fps:0,pct:'37.8%',status:'ok'},
+  {id:'CVLV02',psi:0.57,fps:0,pct:'67.9%',status:'ok'},
+  {id:'CVLV03',psi:1.05,fps:0,pct:'72.8%',status:'warn'},
+  {id:'CVLV04',psi:0.06,fps:0,pct:'0.6%',status:'alarm'},
+];
+const flockData = [
+  {id:'MX01',label:'MIXER 1', pct:'98.3%',color:'var(--green)'},
+  {id:'MX02',label:'MIXER 2', pct:'47.8%',color:'var(--yellow)'},
+  {id:'AG01',label:'AGITAT.', pct:'LEVEL', color:'var(--teal)'},
+  {id:'VLV05',label:'VLV05',  pct:'FLOW',  color:'var(--blue)'},
+  {id:'VLV06',label:'VLV06',  pct:'AUTO',  color:'var(--text-mid)'},
+  {id:'SP01', label:'SP01',   pct:'82%',   color:'var(--text-mid)'},
+];
+const sumps = [
+  {id:'SUMP-1',level:71,lc:'rgba(0,200,255,0.35)',lb:'rgba(0,238,255,0.6)',ltc:'var(--cyan)',
+   pump1:{id:'PMP-S1A',amps:18.4,spd:87,color:'var(--green)'},
+   pump2:{id:'PMP-S1B',amps:16.2,spd:82,color:'var(--green)'},
+   valves:[{id:'MKW-01',pct:24,auto:true,color:'#44aaff'},{id:'MWV-S1',pct:68,auto:false,color:'#00cccc'}],
+   status:'ok'},
+  {id:'SUMP-2',level:38,lc:'rgba(0,160,200,0.25)',lb:'rgba(0,200,255,0.4)',ltc:'var(--yellow)',
+   pump1:{id:'PMP-S2A',amps:0,spd:0,color:'var(--red)'},
+   pump2:{id:'PMP-S2B',amps:14.1,spd:78,color:'var(--green)'},
+   valves:[{id:'MKW-02',pct:78,auto:true,color:'#44aaff'},{id:'MWV-S2',pct:45,auto:false,color:'#00cccc'}],
+   status:'warn'},
+];
+
+// mud pump & thickener state
+const mp = { running:false, amps:0, spd:0, flow:0, psi:0, runtimeSec:0, totalGal:0, cycles:0 };
+let sandBed   = 28;
+let torquePct = 1.0;
+let waterLvl  = 63.8;
+let pondLevel = 70;
+let pondMud   = 12;
+
+// ══════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════
+function fl(v,r,mn,mx){ return Math.min(mx, Math.max(mn, v + (Math.random()-0.5)*r)); }
+
+// ══════════════════════════════════════════════════════
+// RENDERERS
+// ══════════════════════════════════════════════════════
+function renderConveyors(){
+  document.getElementById('conv-grid').innerHTML = conveyors.map(c => {
+    const pct = Math.min(100,(c.spd/c.max)*100);
+    const cls = c.status==='alarm'?'alarm':c.status==='warn'?'warn':'';
+    return `<div class="conv-card ${cls}" onclick="aiAnalyze('${c.id} conveyor')">
+      <div style="font-size:10px;color:var(--text-dim);letter-spacing:1px">${c.id}</div>
+      <div style="font-size:22px;margin:3px 0">⬛⬛</div>
+      <div class="conv-amps" style="font-size:16px;font-weight:bold;color:${c.color}">${c.amps.toFixed(1)} A</div>
+      <div style="font-size:10px;color:var(--teal)">${c.tph.toFixed(0)} TPH</div>
+      <div style="font-size:9px;color:var(--text-dim)">${c.spd.toFixed(0)}% SPD</div>
+      <div class="conv-bar"><div class="conv-bar-fill" style="width:${pct}%;background:${c.color}"></div></div>
+      <div class="status-badge ${c.status==='run'?'badge-run':c.status==='warn'?'badge-warn':'badge-stop'}">${c.status.toUpperCase()}</div>
+    </div>`;
+  }).join('');
+}
+
+function screenCard(s, col){
+  return `<div class="screen-card" onclick="aiAnalyze('screen ${s.id}')">
+    <div style="font-size:10px;color:${col};letter-spacing:1px;margin-bottom:4px">${s.id}</div>
+    <div style="font-size:24px;text-align:center;margin:3px 0">⬡</div>
+    <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:2px"><span style="color:var(--text-dim)">PSI</span><span style="color:var(--blue);font-weight:bold">${s.psi.toFixed(2)}</span></div>
+    <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:2px"><span style="color:var(--text-dim)">FPS</span><span style="color:var(--text-mid)">${s.fps.toFixed(2)}</span></div>
+    <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:2px"><span style="color:var(--text-dim)">CV</span><span style="color:var(--yellow);font-weight:bold">${s.cv}</span></div>
+    <div style="display:flex;justify-content:space-between;font-size:10px"><span style="color:var(--text-dim)">AMPS</span><span style="color:${col}">${s.amps.toFixed(2)} A</span></div>
+    <div class="status-badge badge-run">RUNNING</div>
+  </div>`;
+}
+
+function renderApex(){
+  document.getElementById('apex-grid').innerHTML = apexes.map(a => {
+    const col = a.status==='alarm'?'var(--red)':a.status==='warn'?'var(--yellow)':'var(--blue)';
+    return `<div class="apex-card" onclick="aiAnalyze('apex ${a.id}')">
+      <div style="font-size:9px;color:var(--purple);letter-spacing:1px">${a.id}</div>
+      <div style="font-size:24px;margin:4px 0">▽</div>
+      <div style="font-size:14px;font-weight:bold;color:${col}">${a.psi.toFixed(2)} PSI</div>
+      <div style="font-size:9px;color:var(--text-dim);margin-top:2px">${a.fps.toFixed(2)} FPS</div>
+      <div style="font-size:10px;color:var(--yellow);margin-top:2px">${a.pct}</div>
+      ${a.status==='alarm'?'<div class="status-badge badge-stop blink">ALARM</div>':a.status==='warn'?'<div class="status-badge badge-warn">CHECK</div>':'<div class="status-badge badge-run">OK</div>'}
+    </div>`;
+  }).join('');
+}
+
+function renderFlock(){
+  document.getElementById('flock-grid').innerHTML = flockData.map(f =>
+    `<div class="flock-card">
+      <div style="font-size:8px;color:var(--teal);letter-spacing:1px">${f.id}</div>
+      <div style="font-size:14px;font-weight:bold;color:${f.color}">${f.pct}</div>
+      <div style="font-size:8px;color:var(--text-dim)">${f.label}</div>
+    </div>`
+  ).join('');
+}
+
+function renderSumps(){
+  document.getElementById('sump-grid').innerHTML = sumps.map(s => {
+    const lc = s.level<40?'var(--red)':s.level<55?'var(--yellow)':s.ltc;
+    return `<div class="sump-card ${s.status==='warn'?'warn':''}" onclick="aiAnalyze('${s.id}')">
+      <div style="font-size:9px;color:var(--cyan);letter-spacing:1px;margin-bottom:5px;display:flex;justify-content:space-between">
+        <span>${s.id}</span>
+        ${s.status==='warn'?'<span class="status-badge badge-warn blink">LOW LEVEL</span>':'<span class="status-badge badge-run">NORMAL</span>'}
+      </div>
+      <div class="sump-tank-vis">
+        <div class="sump-liquid" style="height:${s.level}%;background:${s.lc};border-top:2px solid ${s.lb}"></div>
+        <div class="sump-level-txt" style="color:${lc}">${s.level.toFixed(0)}%</div>
+        <div style="position:absolute;bottom:40%;left:0;right:0;border-top:1px dashed rgba(255,204,0,0.4)"></div>
+        <div style="position:absolute;bottom:40%;right:4px;font-size:8px;color:rgba(255,204,0,0.6)">LOW</div>
+      </div>
+      <div class="sump-pump-row">
+        <div class="sump-pump"><div style="font-size:8px;color:var(--text-dim)">${s.pump1.id}</div><div style="font-size:11px;font-weight:bold;color:${s.pump1.color}">${s.pump1.amps.toFixed(1)} A</div><div style="font-size:8px;color:var(--text-dim)">${s.pump1.spd}%</div></div>
+        <div class="sump-pump"><div style="font-size:8px;color:var(--text-dim)">${s.pump2.id}</div><div style="font-size:11px;font-weight:bold;color:${s.pump2.color}">${s.pump2.amps.toFixed(1)} A</div><div style="font-size:8px;color:var(--text-dim)">${s.pump2.spd}%</div></div>
+      </div>
+      <div class="mkw-section">
+        <div style="font-size:9px;color:var(--blue);letter-spacing:1px;margin-bottom:4px">MAKE-UP WATER VALVES</div>
+        ${s.valves.map(v=>`
+        <div class="mkw-row">
+          <div style="font-size:8px;color:${v.color};width:48px">${v.id}</div>
+          <div class="mkw-bar-wrap"><div class="mkw-bar-fill" style="width:${v.pct}%;background:${v.color};opacity:0.75"></div></div>
+          <div style="font-size:10px;font-weight:bold;color:${v.color};width:30px;text-align:right">${v.pct}%</div>
+          <div style="font-size:8px;padding:1px 4px;border-radius:2px;
+            background:${v.auto?'rgba(0,255,136,0.1)':'rgba(255,204,0,0.1)'};
+            border:1px solid ${v.auto?'rgba(0,255,136,0.4)':'rgba(255,204,0,0.4)'};
+            color:${v.auto?'var(--green)':'var(--yellow)'}">${v.auto?'AUTO':'MAN'}</div>
+        </div>`).join('')}
+        <div style="font-size:9px;color:var(--text-dim);margin-top:3px">TOTAL IN: ${(s.valves.reduce((a,v)=>a+v.pct,0)*0.4).toFixed(0)} GPM</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════
+// THICKENER + MUD PUMP UPDATE
+// ══════════════════════════════════════════════════════
+function updateThickener(){
+  if(mp.running){
+    sandBed   = Math.max(0, sandBed   - fl(1.8,0.4,1.2,2.4));
+    torquePct = Math.max(0, torquePct - fl(1.4,0.3,0.8,2.0));
+    pondLevel = Math.min(95, pondLevel + 0.3);
+    pondMud   = Math.min(60, pondMud   + 0.4);
+    mp.runtimeSec += 2;
+    mp.amps = fl(mp.amps||42, 3, 36, 52);
+    mp.spd  = fl(mp.spd||88,  2, 80, 95);
+    mp.flow = fl(mp.flow||320,20,280,380);
+    mp.psi  = fl(mp.psi||18,  1.5,14,24);
+    mp.totalGal += mp.flow / 30;
+  } else {
+    sandBed   = Math.min(100, sandBed   + fl(0.15,0.1,0.05,0.3));
+    torquePct = Math.min(100, torquePct + fl(0.08,0.05,0.02,0.15));
+    mp.amps = 0; mp.spd = 0; mp.flow = 0; mp.psi = 0;
+  }
+
+  // auto trigger
+  if(!mp.running && (torquePct >= 75 || sandBed >= 70)){
+    mp.running = true; mp.cycles++;
+    setAlarm('AUTO START — torque '+torquePct.toFixed(0)+'% / bed '+sandBed.toFixed(0)+'%', false);
+  }
+  if(mp.running && torquePct <= 20 && sandBed <= 15){
+    mp.running = false;
+    setAlarm('AUTO STOP — bed cleared, torque '+torquePct.toFixed(0)+'%', true);
+  }
+
+  waterLvl = fl(waterLvl, 0.5, 30, 75);
+  const sandH  = sandBed;
+  const waterH = Math.max(0, waterLvl - sandH);
+
+  // tank layers
+  document.getElementById('thick-sand').style.height  = sandH+'%';
+  document.getElementById('thick-water').style.height = waterH+'%';
+  document.getElementById('thick-water').style.bottom = sandH+'%';
+
+  // move rake arm to sand surface
+  const rakeY = Math.round(190 - sandH*1.9);
+  const arm = document.getElementById('rake-arm');
+  if(arm){ arm.setAttribute('y1',rakeY); arm.setAttribute('y2',rakeY); }
+  const teeth = document.querySelectorAll('#rake-teeth line');
+  teeth.forEach(t=>{ t.setAttribute('y1',rakeY); t.setAttribute('y2',rakeY+11); });
+  const iface = document.getElementById('iface-lbl');
+  if(iface) iface.setAttribute('y', Math.min(185,rakeY+5));
+  const sl = document.getElementById('sand-lbl');
+  if(sl) sl.setAttribute('y', Math.min(188, rakeY + (190-rakeY)/2 + 5));
+
+  // sand bed gauge
+  const sbColor = sandBed>70?'var(--red)':sandBed>50?'var(--yellow)':'#ffd080';
+  const sbLabel = sandBed>70?'PUMP OUT NOW':sandBed>50?'BUILDING — MONITOR':'NORMAL';
+  const sbFill  = sandBed>70
+    ? 'linear-gradient(90deg,#8b0000,var(--red))'
+    : sandBed>50
+    ? 'linear-gradient(90deg,#5a3e00,var(--yellow))'
+    : 'linear-gradient(90deg,#3d2a00,#8b6914 50%,#c8832a)';
+  document.getElementById('sandbed-fill').style.width = sandBed.toFixed(0)+'%';
+  document.getElementById('sandbed-fill').style.background = sbFill;
+  document.getElementById('sandbed-txt').textContent = sbLabel;
+  document.getElementById('sandbed-txt').style.color = sbColor;
+  document.getElementById('sandbed-pct-lbl').textContent = sandBed.toFixed(0)+'%';
+  document.getElementById('sandbed-pct-lbl').style.color = sbColor;
+
+  // torque bar
+  document.getElementById('torque-fill').style.width = torquePct.toFixed(0)+'%';
+  const tc = torquePct>75?'var(--red)':torquePct>50?'var(--yellow)':'var(--green)';
+  document.getElementById('torque-lbl').textContent = torquePct.toFixed(1)+'%';
+  document.getElementById('torque-lbl').style.color = tc;
+
+  // labels
+  const wPct = Math.round(waterLvl);
+  const sPct = Math.round(sandBed);
+  document.getElementById('thick-water-pct').textContent = wPct+'%';
+  document.getElementById('thick-sand-pct').textContent  = sPct+'%';
+  document.getElementById('thick-sand-pct').style.color  = sbColor;
+  document.getElementById('tl-water').textContent = wPct+'%';
+  document.getElementById('tl-sand').textContent  = sPct+'%';
+  document.getElementById('tl-sand').style.color  = sbColor;
+
+  // mud pump card
+  document.getElementById('mud-pump-card').className = 'mud-pump-card'+(mp.running?' running':'');
+  document.getElementById('mp-amps').textContent    = mp.amps.toFixed(2)+' A';
+  document.getElementById('mp-spd').textContent     = mp.running ? mp.spd.toFixed(0)+'%' : '0%';
+  document.getElementById('mp-flow').textContent    = mp.running ? mp.flow.toFixed(0)+' GPM' : '0 GPM';
+  document.getElementById('mp-psi').textContent     = mp.running ? mp.psi.toFixed(2)+' PSI' : '0.00 PSI';
+  const rt = mp.runtimeSec;
+  document.getElementById('mp-runtime').textContent = Math.floor(rt/3600)+'h '+String(Math.floor((rt%3600)/60)).padStart(2,'0')+'m';
+  const sb2 = document.getElementById('mud-status-badge');
+  sb2.className   = mp.running ? 'running-badge' : 'not-running-badge';
+  sb2.textContent = mp.running ? 'PUMPING OUT' : 'STANDBY';
+
+  // discharge fill
+  const df = document.getElementById('discharge-fill');
+  df.style.width = mp.running ? (mp.flow/380*100).toFixed(0)+'%' : '0%';
+  mp.running ? df.classList.add('active') : df.classList.remove('active');
+
+  // discharge path panel
+  document.getElementById('dp-mv01').textContent     = mp.running ? 'OPEN' : 'CLOSED';
+  document.getElementById('dp-mv01').style.color     = mp.running ? 'var(--orange)' : 'var(--green)';
+  document.getElementById('dp-linepsi').textContent  = mp.running ? mp.psi.toFixed(2) : '0.00';
+  document.getElementById('dp-flow').textContent     = mp.running ? mp.flow.toFixed(0)+' GPM' : '0 GPM';
+  document.getElementById('dp-total').textContent    = Math.round(mp.totalGal).toLocaleString()+' GAL';
+  document.getElementById('dp-cycles').textContent   = mp.cycles;
+
+  // settling pond
+  pondLevel = fl(pondLevel, 0.3, 50, 92);
+  pondMud   = fl(pondMud,   0.2, 8,  55);
+  document.getElementById('pond-liquid').style.height     = pondLevel.toFixed(0)+'%';
+  document.getElementById('pond-mud-layer').style.height  = (pondMud*0.35).toFixed(0)+'%';
+  document.getElementById('pond-lvl-txt').textContent     = pondLevel.toFixed(0)+'%';
+  document.getElementById('pond-mud-txt').textContent     = 'MUD: '+pondMud.toFixed(0)+'%';
+  document.getElementById('pond-level').textContent       = pondLevel.toFixed(0)+'%';
+  document.getElementById('pond-mud-pct').textContent     = pondMud.toFixed(0)+'%';
+  document.getElementById('pond-mud-pct').style.color     = pondMud>40?'var(--red)':pondMud>25?'var(--yellow)':'var(--brown)';
+
+  // top-bar mud pump dot
+  const mdot = document.getElementById('mudpump-dot');
+  mdot.className = 'dot '+(mp.running?'dot-green':'dot-red');
+  document.getElementById('mudpump-dot-lbl').style.color = mp.running?'var(--green)':'var(--text-mid)';
+  document.getElementById('mp-plc-lbl').textContent = mp.running?'MUD PUMP PLC — RUNNING':'MUD PUMP PLC — STANDBY';
+  document.getElementById('mp-plc-dot').className   = 'dot '+(mp.running?'dot-green':'dot-yellow');
+
+  // ai score
+  document.getElementById('ai-score').textContent = fl(87.3,0.4,80,99).toFixed(1)+'%';
+}
+
+function setAlarm(msg, isWarn){
+  const n = new Date();
+  document.getElementById('mp-alarm-time').textContent = n.getHours()+':'+String(n.getMinutes()).padStart(2,'0');
+  const el = document.getElementById('mp-alarm-txt');
+  el.textContent = 'MP-01 — '+msg;
+  el.className = 'alarm-msg'+(isWarn?' warn':'');
+}
+
+// ══════════════════════════════════════════════════════
+// CLOCK
+// ══════════════════════════════════════════════════════
+function updateClock(){
+  const n = new Date();
+  const d = `${n.getMonth()+1}/${n.getDate()}/${n.getFullYear()}`;
+  const t = n.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  document.getElementById('clock').textContent = d+' \u00a0 '+t;
+}
+setInterval(updateClock,1000); updateClock();
+
+// ══════════════════════════════════════════════════════
+// MAIN SIM LOOP — every 2 seconds
+// ══════════════════════════════════════════════════════
+function simTick(){
+  conveyors.forEach(c=>{
+    c.amps = fl(c.amps,2,0,42);
+    c.tph  = fl(c.tph,6,0,210);
+    c.spd  = fl(c.spd,1,40,80);
+  });
+  apexes.forEach(a=>{
+    a.psi = Math.max(0, fl(a.psi,0.06,0,5));
+    a.fps = Math.max(0, fl(a.fps,0.1,0,3));
+  });
+  scalpS.forEach(s=>{ s.psi=fl(s.psi,0.05,0,3); s.fps=fl(s.fps,0.08,0,2); s.amps=fl(s.amps,1,0,30); });
+  dewtrS.forEach(s=>{ s.psi=fl(s.psi,0.05,0,3); s.fps=fl(s.fps,0.08,0,2); s.amps=fl(s.amps,1,0,30); });
+  sumps.forEach(s=>{
+    s.level = fl(s.level,0.9,25,95);
+    s.status = s.level<40?'warn':'ok';
+    s.valves[0].pct = s.level<40 ? Math.min(100,s.valves[0].pct+2) : Math.max(20,s.valves[0].pct-1);
+    s.pump1.amps = fl(s.pump1.amps,1.5,0,32);
+    s.pump2.amps = fl(s.pump2.amps,1.5,0,32);
+  });
+  renderConveyors();
+  document.getElementById('scalp-grid').innerHTML = scalpS.map(s=>screenCard(s,'var(--teal)')).join('');
+  document.getElementById('dewtr-grid').innerHTML = dewtrS.map(s=>screenCard(s,'var(--orange)')).join('');
+  renderApex();
+  renderFlock();
+  renderSumps();
+  updateThickener();
+}
+setInterval(simTick,2000);
+simTick();
+
+// ══════════════════════════════════════════════════════
+// NAV TAB SWITCH
+// ══════════════════════════════════════════════════════
+function switchTab(el){
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ══════════════════════════════════════════════════════
+// AI CHAT
+// ══════════════════════════════════════════════════════
+const SYSTEM_PROMPT = `You are an industrial AI assistant embedded in a sand plant wet plant SCADA control system. The plant produces 10,000 tons per day of 100 mesh wet sand. You have access to live sensor data and control logic.
+
+EQUIPMENT OVERVIEW:
+- 5 conveyors (BC01–BC05): running, monitoring amps / TPH / speed
+- 2 scalping screens (S01, S02): 24% CV valve position
+- 2 dewatering screens (S03, S04): 22–20% CV valve position
+- 4 apex hydrocyclones (CVLV01–04): CVLV04 in ALARM (0.06 PSI low pressure)
+- 2 sump tanks with make-up water valves (MKW-01, MKW-02): Sump 2 at LOW LEVEL, MKW-02 auto-opened 78%
+- 1 hopper, WIP pile 8,880T, trash pile 1,548T
+
+THICKENER & MUD PUMP:
+- Thickener tank: sand bed ~28%, water level ~64%, torque ~1%
+- Sand bed builds at ~3–5% per hour at current flock dosing
+- Mud pump MP-01 (STANDBY): auto-starts when torque ≥ 75% OR sand bed ≥ 70%
+- Auto-stops when torque ≤ 20% AND sand bed ≤ 15%
+- Discharge valve MV-01 opens on pump start, shoots mud to settling pond
+- Settling pond: ~70% level, ~12% mud layer
+- Fresh water pond: 45%
+
+FLOCK SYSTEM:
+- Auto mode active, MX01 at 98.3%, MX02 at 47.8%
+- PMP02 and PMP03 at 100% speed
+
+ACTIVE ALARMS:
+- Silo 3 certified valve AboveMax (UNACK)
+- CVLV04 apex low pressure (ALARM)
+- Sump 2 low level (auto makeup valve response)
+
+Respond as an expert plant operator / industrial AI. Be concise and practical. Keep responses under 120 words unless a full report is requested. Use plant terminology. Give actionable troubleshooting steps when applicable.`;
+
+let chatHistory = [];
+
+async function sendMsg(){
+  const inp  = document.getElementById('ai-input');
+  const text = inp.value.trim();
+  if(!text) return;
+  inp.value = '';
+  addMsg(text,'user');
+  chatHistory.push({role:'user', content:text});
+  const thinkEl = addThinking();
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:300,
+        system:SYSTEM_PROMPT,
+        messages:chatHistory
+      })
+    });
+    const data  = await res.json();
+    const reply = data.content?.[0]?.text || 'AI engine unavailable — check network.';
+    thinkEl.remove();
+    addMsg(reply,'ai');
+    chatHistory.push({role:'assistant', content:reply});
+    if(chatHistory.length > 22) chatHistory = chatHistory.slice(-18);
+  } catch(e){
+    thinkEl.remove();
+    addMsg('AI engine error — check internet connection.','ai');
+  }
+}
+
+function quickAsk(q){ document.getElementById('ai-input').value = q; sendMsg(); }
+function aiAnalyze(c){ quickAsk(`Analyze ${c} — give me current status and any concerns.`); }
+
+function addMsg(text, role){
+  const msgs = document.getElementById('ai-msgs');
+  const div  = document.createElement('div');
+  div.className = 'msg msg-'+role;
+  div.innerHTML = `<div class="msg-label">${role==='ai'?'AI MONITOR':'OPERATOR'}</div>${text}`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+
+function addThinking(){
+  const msgs = document.getElementById('ai-msgs');
+  const div  = document.createElement('div');
+  div.className = 'msg msg-ai';
+  div.innerHTML = `<div class="msg-label">AI MONITOR</div><span style="color:var(--green)">ANALYZING<span class="thinking-dots"></span></span>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+</script>
+</body>
+</html>
